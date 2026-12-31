@@ -141,4 +141,38 @@ describe("CLI argument parsing", () => {
       exitSpy.mockRestore();
     }
   });
+
+  it("parses valid --openai-api values in both separate and inline forms", () => {
+    expect(parseArgs(["--openai-api", "chat"]).openaiApi).toBe("chat");
+    expect(parseArgs(["--openai-api=chat"]).openaiApi).toBe("chat");
+    expect(parseArgs(["--openai-api", "responses"]).openaiApi).toBe("responses");
+    expect(parseArgs(["--openai-api=responses"]).openaiApi).toBe("responses");
+    expect(parseArgs(["--", "--openai-api=chta"])._).toEqual(["--openai-api=chta"]);
+  });
+
+  it.each([
+    { argv: ["--openai-api"], forbidden: undefined },
+    { argv: ["--openai-api", "--model", "secret-model"], forbidden: "secret-model" },
+    { argv: ["--openai-api="], forbidden: undefined },
+    { argv: ["--openai-api=chta"], forbidden: "chta" },
+    { argv: ["--openai-api", "chta"], forbidden: "chta" },
+  ])("exits nonzero naming valid choices for invalid --openai-api argv $argv", ({ argv, forbidden }) => {
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const exitSpy = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
+      throw new Error(`EXIT:${code}`);
+    }) as never);
+
+    try {
+      expect(() => parseArgs(argv)).toThrow("EXIT:1");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      const output = stderrSpy.mock.calls.map((c) => String(c[0])).join("");
+      expect(output).toContain("--openai-api");
+      expect(output).toContain("chat");
+      expect(output).toContain("responses");
+      if (forbidden) expect(output).not.toContain(forbidden);
+    } finally {
+      stderrSpy.mockRestore();
+      exitSpy.mockRestore();
+    }
+  });
 });
