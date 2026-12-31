@@ -86,6 +86,14 @@ function parseProviderIdleTimeout(raw: string): number | null {
   }
 }
 
+function parseOpenaiApi(raw: string): "chat" | "responses" {
+  if (raw === "chat" || raw === "responses") {
+    return raw;
+  }
+  process.stderr.write("Error: --openai-api must be \"chat\" or \"responses\".\n");
+  process.exit(1);
+}
+
 /** Choose between providers which expose the same model during interactive startup. */
 function pickProviderForModel(model: string, matches: FetchedModel[]): Promise<FetchedModel | null> {
   const stdin = process.stdin;
@@ -329,9 +337,14 @@ export function parseArgs(argv: string[]) {
     } else if (arg.startsWith("--permission=")) {
       flags.permission = arg.slice("--permission=".length);
     } else if (arg === "--openai-api") {
-      flags.openaiApi = argv[++i] ?? "";
+      const nextArg = argv[i + 1];
+      if (nextArg === undefined || nextArg.startsWith("-")) {
+        process.stderr.write("Error: --openai-api requires \"chat\" or \"responses\".\n");
+        process.exit(1);
+      }
+      flags.openaiApi = parseOpenaiApi(argv[++i]!);
     } else if (arg.startsWith("--openai-api=")) {
-      flags.openaiApi = arg.slice("--openai-api=".length);
+      flags.openaiApi = parseOpenaiApi(arg.slice("--openai-api=".length));
     } else if (arg === "--max-turns") {
       flags.maxTurns = parseMaxTurns(argv[++i] ?? "");
     } else if (arg.startsWith("--max-turns=")) {
